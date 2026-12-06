@@ -2,3 +2,5 @@
 *.db-journal
 wallet.json
 .pagoda/
+__pycache__/
+*.pyc

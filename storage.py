@@ -18,7 +18,7 @@ class Storage:
     This file is only a cache of the chain: everything in it is revalidated on every startup."""
 
     def __init__(self, path):
-        self.db = sqlite3.connect(str(path))
+        self.db = sqlite3.connect(str(path), check_same_thread=False)
         try:
             self.db.execute("PRAGMA synchronous=FULL")      # wait until data is really on disk
             with self.db:

@@ -15,3 +15,4 @@ MAX_FUTURE_TIME = 2 * 60 * 60         # blocks may not be more than 2 hours ahea
 MIN_DIFFICULTY = 1
 MAX_ADJUST = 4                        # difficulty may change at most 4x per adjustment
 MAX_POOL_TX = 1000                    # pending transactions a node will hold
+MAX_PEERS = 50                        # friend IP addresses a node will track

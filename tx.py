@@ -57,16 +57,22 @@ def check_state(tx, balance, last_counter):
         raise TxError("insufficient balance")
 
 
-def apply_tx(tx, balances, counters):
-    """Validate, then move the coins. Returns the fee (the miner gets it in phase 6).
-    balances and counters are dicts keyed by address. Nothing changes if it raises."""
-    check_tx(tx)
+def apply_state(tx, balances, counters):
+    """Ledger rules only (counter order, enough coins), then move the coins.
+    No signature check, so call it only on a transaction that passed check_tx.
+    Returns the fee. Nothing changes if it raises."""
     s = sender_address(tx)
     check_state(tx, balances.get(s, 0), counters.get(s, 0))
     balances[s] = balances.get(s, 0) - tx["amount"] - tx["fee"]
     balances[tx["receiver"]] = balances.get(tx["receiver"], 0) + tx["amount"]
     counters[s] = tx["counter"]
     return tx["fee"]
+
+
+def apply_tx(tx, balances, counters):
+    """Full validation, then move the coins. Returns the fee."""
+    check_tx(tx)
+    return apply_state(tx, balances, counters)
 
 
 def create_tx(priv_hex, receiver, amount, fee, counter):
@@ -82,3 +88,26 @@ def create_tx(priv_hex, receiver, amount, fee, counter):
     tx = dict(unsigned, signature=sign(priv_hex, canonical_json(unsigned)))
     check_tx(tx)
     return tx
+
+# ---------------- reward (coinbase) transaction ----------------
+
+REWARD_FIELDS = {"chain", "height", "receiver", "amount"}
+
+
+def make_reward_tx(height, receiver, amount):
+    """The first transaction of every block. It has no sender and no signature."""
+    return {"chain": CHAIN_NAME, "height": height, "receiver": receiver, "amount": amount}
+
+
+def check_reward_tx(tx, height, expected_amount):
+    if not isinstance(tx, dict) or set(tx.keys()) != REWARD_FIELDS:
+        raise TxError("first transaction must be the reward transaction")
+    if tx["chain"] != CHAIN_NAME:
+        raise TxError("wrong chain in reward")
+    if type(tx["height"]) is not int or tx["height"] != height:
+        raise TxError("reward height mismatch")
+    if not is_valid_address(tx["receiver"]):
+        raise TxError("bad reward receiver")
+    if type(tx["amount"]) is not int or tx["amount"] != expected_amount:
+        raise TxError("wrong reward amount")
+

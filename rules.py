@@ -12,3 +12,6 @@ DIFFICULTY_INTERVAL = 10
 INITIAL_DIFFICULTY = 1000             # expected hashes per block; raise it before launch
 GENESIS_TIME = 1796515200             # 2026-12-06 00:00 UTC, frozen forever at launch
 MAX_FUTURE_TIME = 2 * 60 * 60         # blocks may not be more than 2 hours ahead of your clock
+MIN_DIFFICULTY = 1
+MAX_ADJUST = 4                        # difficulty may change at most 4x per adjustment
+MAX_POOL_TX = 1000                    # pending transactions a node will hold

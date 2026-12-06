@@ -1,10 +1,11 @@
 import time
 
 from crypto import canonical_json
-from rules import (INITIAL_DIFFICULTY, GENESIS_TIME, MAX_FUTURE_TIME,
-                   MAX_TX_PER_BLOCK, MAX_BLOCK_BYTES)
+from rules import (INITIAL_DIFFICULTY, MIN_DIFFICULTY, GENESIS_TIME, MAX_FUTURE_TIME,
+                   MAX_TX_PER_BLOCK, MAX_BLOCK_BYTES, MAX_SUPPLY, START_REWARD,
+                   HALVING_INTERVAL, DIFFICULTY_INTERVAL, BLOCK_TIME, MAX_ADJUST)
 from block import BlockError, block_hash, meets_target, check_block_structure
-from tx import apply_tx, tx_id
+from tx import apply_tx, tx_id, check_reward_tx
 
 
 def make_genesis():
@@ -19,11 +20,35 @@ def make_genesis():
     }
 
 
+def block_reward(height):
+    """Halves every HALVING_INTERVAL blocks. Whole numbers only (right shift)."""
+    return START_REWARD >> (height // HALVING_INTERVAL)
+
+
+def subsidy(height, issued):
+    """New coins this block may create: the scheduled reward, but never past MAX_SUPPLY."""
+    return max(0, min(block_reward(height), MAX_SUPPLY - issued))
+
+
+def next_difficulty(blocks):
+    """Difficulty required for the block that will come after `blocks`."""
+    index = len(blocks)
+    prev = blocks[-1]
+    if index % DIFFICULTY_INTERVAL != 0:
+        return prev["difficulty"]
+    first = blocks[index - DIFFICULTY_INTERVAL]
+    expected = (DIFFICULTY_INTERVAL - 1) * BLOCK_TIME           # 10 blocks = 9 gaps
+    actual = prev["time"] - first["time"]
+    actual = max(expected // MAX_ADJUST, min(expected * MAX_ADJUST, actual))
+    return max(MIN_DIFFICULTY, prev["difficulty"] * expected // actual)
+
+
 class Chain:
     def __init__(self):
         self.blocks = [make_genesis()]
         self.balances = {}      # address -> base units
         self.counters = {}      # address -> last used counter
+        self.issued = 0         # total coins created by rewards so far
 
     @property
     def height(self):
@@ -33,11 +58,14 @@ class Chain:
         return block_hash(self.blocks[-1])
 
     def expected_difficulty(self):
-        return INITIAL_DIFFICULTY       # phase 6 replaces this with the 10-block adjustment
+        return next_difficulty(self.blocks)
+
+    def next_subsidy(self):
+        return subsidy(len(self.blocks), self.issued)
 
     def validate_block(self, block, now=None):
         """Full check against the current tip. Changes nothing.
-        Returns the new (balances, counters) if valid, raises BlockError/TxError if not."""
+        Returns the new (balances, counters, issued) if valid, raises BlockError/TxError if not."""
         now = int(time.time()) if now is None else now
         check_block_structure(block)
         prev = self.blocks[-1]
@@ -52,6 +80,8 @@ class Chain:
             raise BlockError("bad timestamp")
 
         txs = block["transactions"]
+        if not txs:
+            raise BlockError("missing reward transaction")
         if len(txs) > MAX_TX_PER_BLOCK:
             raise BlockError("too many transactions")
         if len(canonical_json(block)) > MAX_BLOCK_BYTES:
@@ -62,13 +92,19 @@ class Chain:
             raise BlockError("proof of work too weak")
 
         balances, counters = dict(self.balances), dict(self.counters)
-        for t in txs:
-            apply_tx(t, balances, counters)     # raises TxError on any bad transaction
-        return balances, counters
+        fees = 0
+        for t in txs[1:]:
+            fees += apply_tx(t, balances, counters)     # raises TxError on any bad transaction
+
+        new_coins = subsidy(block["index"], self.issued)
+        check_reward_tx(txs[0], block["index"], new_coins + fees)   # must be exactly reward + fees
+        miner = txs[0]["receiver"]
+        balances[miner] = balances.get(miner, 0) + txs[0]["amount"]
+        return balances, counters, self.issued + new_coins
 
     def add_block(self, block, now=None):
-        balances, counters = self.validate_block(block, now)
-        self.balances, self.counters = balances, counters    # only changed if everything passed
+        balances, counters, issued = self.validate_block(block, now)
+        self.balances, self.counters, self.issued = balances, counters, issued   # only if all passed
         self.blocks.append(block)
 
     @classmethod

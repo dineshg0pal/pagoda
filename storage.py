@@ -5,6 +5,7 @@ from crypto import canonical_json
 from rules import CHAIN_NAME
 from block import block_hash
 from chain import Chain, make_genesis
+from pathlib import Path
 
 SCHEMA_VERSION = "1"
 
@@ -18,6 +19,7 @@ class Storage:
     This file is only a cache of the chain: everything in it is revalidated on every startup."""
 
     def __init__(self, path):
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(str(path), check_same_thread=False)
         try:
             self.db.execute("PRAGMA synchronous=FULL")      # wait until data is really on disk

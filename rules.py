@@ -9,3 +9,6 @@ MAX_TX_PER_BLOCK = 10
 MAX_BLOCK_BYTES = 10 * 1024
 MIN_FEE = COIN // 100                 # 0.01 PAGODA
 DIFFICULTY_INTERVAL = 10
+INITIAL_DIFFICULTY = 1000             # expected hashes per block; raise it before launch
+GENESIS_TIME = 1796515200             # 2026-12-06 00:00 UTC, frozen forever at launch
+MAX_FUTURE_TIME = 2 * 60 * 60         # blocks may not be more than 2 hours ahead of your clock

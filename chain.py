@@ -54,6 +54,12 @@ class Chain:
     def height(self):
         return len(self.blocks) - 1
 
+    @property
+    def total_work(self):
+        """Work done by every block, genesis included. Since every honest chain shares
+        the same genesis, comparing this number between chains is what decides a fork."""
+        return sum(b["difficulty"] for b in self.blocks)
+
     def tip_hash(self):
         return block_hash(self.blocks[-1])
 
@@ -116,3 +122,11 @@ class Chain:
         for b in blocks[1:]:
             chain.add_block(b, now)
         return chain
+
+def try_build_chain(blocks, now=None):
+    """Like Chain.from_blocks, but returns None instead of raising. Used when a candidate
+    chain comes from a peer and might simply be invalid, rather than a programming error."""
+    try:
+        return Chain.from_blocks(blocks, now)
+    except (BlockError, ValueError):
+        return None

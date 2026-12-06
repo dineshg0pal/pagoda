@@ -7,6 +7,8 @@ from rules import MAX_BLOCK_BYTES, MAX_PEERS
 from tx import TxError, tx_id
 from block import BlockError, block_hash
 from storage import StorageError, add_and_save
+from chain import make_genesis, try_build_chain
+
 
 MAX_MSG_BYTES = MAX_BLOCK_BYTES + 4096      # a block message plus JSON/envelope overhead
 RECV_TIMEOUT = 10
@@ -149,6 +151,10 @@ class Node:
             send_msg(conn, {"type": "height", "height": height})
         elif kind == "get_blocks":
             self._send_blocks(msg.get("since"), conn)
+        elif kind == "get_work":
+            with self.lock:
+                work = self.chain.total_work
+            send_msg(conn, {"type": "work", "work": work})
         # any other/unknown type is silently ignored, never crashes the node
 
     def _send_blocks(self, since, conn):
@@ -192,16 +198,77 @@ class Node:
             bid = block_hash(block)
         except (ValueError, TypeError, KeyError):
             return
+        extended, need_reorg_check = False, False
         with self.lock:
             if bid in self.seen_block:
                 return
             self.seen_block.add(bid)
             try:
                 add_and_save(self.chain, self.storage, block)
+                self.mempool.prune(self.chain)
+                extended = True
             except (BlockError, TxError, StorageError):
-                return                           # invalid block: never applied, never relayed
+                # doesn't extend our current tip: could be a competing fork that is
+                # actually ahead on total work. Check every peer for a better chain.
+                need_reorg_check = True
+        if need_reorg_check:
+            for peer in list(self.peers):
+                if self.try_adopt_better_chain(peer):
+                    break
+            return
+        if extended:
+            self._broadcast({"type": "block", "block": block})
+
+    def try_adopt_better_chain(self, peer):
+        """Ask one peer for its whole chain. If it is fully valid (every block re-verified
+        from genesis) and has more total work than ours, switch to it. Any transaction that
+        was only in our old, now-dropped blocks is offered back to the mempool. Returns True
+        if we switched chains."""
+        received = []
+        try:
+            with socket.create_connection(peer, timeout=RECV_TIMEOUT) as s:
+                send_msg(s, {"type": "get_work"})
+                reply = recv_msg(s)
+                if reply.get("type") != "work" or type(reply.get("work")) is not int:
+                    return False
+                with self.lock:
+                    mine_work = self.chain.total_work
+                if reply["work"] <= mine_work:
+                    return False                 # not better than what we already have
+                send_msg(s, {"type": "get_blocks", "since": 0})
+                while True:
+                    msg = recv_msg(s)
+                    if msg.get("type") == "sync_done":
+                        break
+                    if msg.get("type") != "block":
+                        return False
+                    received.append(msg.get("block"))
+        except (OSError, ProtocolError):
+            return False                         # peer unreachable: fine, try again later
+
+        candidate = try_build_chain([make_genesis()] + received)   # verifies every block again
+        if candidate is None:
+            return False
+
+        with self.lock:
+            if candidate.total_work <= self.chain.total_work:
+                return False                     # stale info, or peer sent something weaker
+            old_txs = {tx_id(t): t for b in self.chain.blocks[1:] for t in b["transactions"][1:]}
+            new_tx_ids = {tx_id(t) for b in candidate.blocks[1:] for t in b["transactions"][1:]}
+            dropped = [t for tid, t in old_txs.items() if tid not in new_tx_ids]
+
+            self.storage.truncate(0)
+            for b in candidate.blocks[1:]:
+                self.storage.save_block(b)
+            self.chain = candidate
+
+            for t in dropped:
+                try:
+                    self.mempool.add(t, self.chain)      # still valid here? put it back
+                except TxError:
+                    pass                                  # no longer valid (e.g. double spend): drop it
             self.mempool.prune(self.chain)
-        self._broadcast({"type": "block", "block": block})
+        return True
 
     def _broadcast(self, msg):
         for peer in list(self.peers):
@@ -217,30 +284,7 @@ class Node:
     # ---- catching up a new or behind node ----
 
     def sync_with(self, peer):
-        """If this peer is ahead, download and apply every block we are missing."""
-        try:
-            with socket.create_connection(peer, timeout=RECV_TIMEOUT) as s:
-                send_msg(s, {"type": "get_height"})
-                reply = recv_msg(s)
-                if reply.get("type") != "height" or type(reply.get("height")) is not int:
-                    return
-                with self.lock:
-                    mine = self.chain.height
-                if reply["height"] <= mine:
-                    return
-                send_msg(s, {"type": "get_blocks", "since": mine})
-                while True:
-                    msg = recv_msg(s)
-                    if msg.get("type") == "sync_done":
-                        break
-                    if msg.get("type") != "block":
-                        break
-                    with self.lock:
-                        try:
-                            add_and_save(self.chain, self.storage, msg.get("block"))
-                        except (BlockError, TxError, StorageError):
-                            break                 # this peer sent something bad: stop and keep what we had
-                with self.lock:
-                    self.mempool.prune(self.chain)
-        except (OSError, ProtocolError):
-            return                               # peer unreachable right now: fine, try again later
+        """Entry point for catching up with one peer, whether we are a brand-new node with
+        just the genesis block or simply behind. This is the same total-work comparison as
+        try_adopt_better_chain, so a tiny fork is resolved exactly the same way a full catch-up is."""
+        return self.try_adopt_better_chain(peer)

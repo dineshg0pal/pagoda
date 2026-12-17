@@ -1,104 +1,152 @@
-<p align="center">
+ <p align="center">
   <img src="docs/assets/images/pagoda-logo.png" width="180" alt="Pagoda logo">
 </p>
 
 <h1 align="center">Pagoda</h1>
 
 <p align="center">
-  A cryptocurrency built from scratch in Python.<br>
-  No blockchain library. No crypto library. Just the standard library.
+  <strong>A Cryptocurrency Built from Scratch in Python.</strong>
+</p>
+
+<p align="center">
+  Learn blockchain. Understand cryptocurrency. Build something of your own.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/python-3.8%2B-blue" alt="Python 3.8+">
   <img src="https://img.shields.io/badge/dependencies-none-brightgreen" alt="No dependencies">
-  <img src="https://img.shields.io/badge/status-learning%20project-orange" alt="Status">
+  <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License">
+  <img src="https://img.shields.io/badge/status-learning%20project-orange" alt="Learning project">
 </p>
 
 ---
 
-## ✨ What is Pagoda?
+## About Pagoda
 
-Pagoda is a small cryptocurrency that runs on your own network. It includes:
+Pagoda is an educational cryptocurrency implementation written entirely in Python.
 
--  **SHA-256 hashing** and **secp256k1** implemented signatures
--  **A proof-of-work blockchain** with halving and difficulty adjustment
--  **A peer-to-peer network** that shares transactions and blocks
--  **An encrypted wallet** protected by a password
--  **A built-in block explorer** you open in your browser
+It demonstrates how a cryptocurrency works internally, from cryptographic operations and transaction validation to mining, consensus, and peer-to-peer networking.
+
+No blockchain library. No cryptography library. Just Python's standard library.
+
+### Features
+
+- **Cryptography:** SHA-256 hashing and secp256k1 digital signatures.
+- **Blockchain:** Proof-of-work consensus with difficulty adjustment and block reward halving.
+- **Peer-to-peer networking:** Nodes communicate and share transactions and blocks.
+- **Wallet:** Password-protected encrypted private keys.
+- **Mining:** Built-in proof-of-work mining.
+- **Block explorer:** Browser-based interface for exploring the blockchain.
+- **Persistent storage:** SQLite-based blockchain storage and validation.
 
 ---
 
 ## Quick Start
 
+### Requirements
+
+- Python 3.8 or newer.
+- No external dependencies.
+
+Clone the repository:
+
+```bash
+git clone https://github.com/dineshg0pal/pagoda.git
+cd pagoda
+```
+
+Start Pagoda:
+
 ```bash
 python3 pagoda.py start
 ```
 
-On first run, you set a wallet password. Then you get a menu:
+On the first run, you will be asked to set a wallet password.
 
-| Command | What it does |
+### Available Commands
+
+| Command | Description |
 |---|---|
 | `address` | Show your wallet address |
-| `balance` | Show your balance |
-| `send` | Send coins to someone |
-| `history` | View your transactions |
+| `balance` | Check your balance |
+| `send` | Send coins |
+| `history` | View transaction history |
 | `browser` | Open the block explorer |
-| `mine-on` / `mine-off` | Start or stop mining |
-| `quit` | Exit |
+| `mine-on` | Start mining |
+| `mine-off` | Stop mining |
+| `quit` | Exit Pagoda |
 
-Mining is **off by default**. Type `mine-on` to start earning coins. It runs slowly on purpose, so it won't max out your CPU.
+Mining is disabled by default. Use `mine-on` to start mining.
 
-### Connect with a friend
+Mining runs slowly by design to avoid unnecessarily consuming CPU resources.
 
-Both of you run the node on the same network (same Wi-Fi or hotspot works best):
+### Connect with a Friend
+
+Pagoda supports peer-to-peer communication between nodes.
+
+Both users should run their nodes on the same private network, such as Wi-Fi or a VPN.
 
 ```bash
 python3 pagoda.py start --peer 192.168.1.42:9000
 ```
 
-Replace the IP with your friend's address. A VPN like Tailscale works across different networks.
+Replace the IP address with your friend's node address.
+
+You can also use a VPN such as Tailscale to connect nodes across different networks.
 
 ---
 
-## Requirements
+## Architecture
 
-- Python **3.8** or newer
-- No external packages
+Pagoda is organized into independent modules, each responsible for a specific part of the cryptocurrency.
 
----
-
-## How It Works
-
-Each module builds on the ones before it:
-
+```text
+crypto.py
+    |
+    v
+tx.py
+    |
+    v
+block.py
+    |
+    v
+chain.py
+    |
+    +------ storage.py
+    +------ miner.py
+    +------ node.py
+                 |
+                 v
+       wallet.py / explorer.py / pagoda.py
 ```
-crypto.py → tx.py → block.py → chain.py → storage.py / miner.py / node.py → wallet.py / explorer.py / pagoda.py
-```
 
-| File | Purpose |
+### Project Structure
+
+| Module | Responsibility |
 |---|---|
-| `rules.py` | All economic settings (supply, reward, fees, block time) in one place |
-| `crypto.py` | Hashing, keys, addresses, signing and verification |
-| `tx.py` | Transaction format and validation, including miner rewards |
-| `block.py` | Block format, hashing, and proof-of-work check |
-| `chain.py` | The ledger: balances, rewards, halving, difficulty, validation |
-| `miner.py` | Pending transaction pool and the proof-of-work search |
-| `storage.py` | Saves the chain to SQLite and fully re-checks it on startup |
-| `keystore.py` | Encrypts your private key with scrypt |
-| `node.py` | Peer-to-peer networking, syncing, and fork resolution |
+| `rules.py` | Economic settings, supply, rewards, fees, and block time |
+| `crypto.py` | Hashing, keys, addresses, signing, and verification |
+| `tx.py` | Transaction structure and validation |
+| `block.py` | Block structure, hashing, and proof-of-work |
+| `chain.py` | Ledger, balances, rewards, halving, difficulty, and validation |
+| `miner.py` | Transaction pool and proof-of-work mining |
+| `storage.py` | SQLite persistence and blockchain validation |
+| `keystore.py` | Private-key encryption using scrypt |
+| `node.py` | Peer-to-peer networking, synchronization, and fork resolution |
 | `wallet.py` | Command-line wallet |
-| `explorer.py` | Browser-based block explorer (no frameworks) |
-| `pagoda.py` | Wallet, node, mining, and menu in one app |
-| `run_node.py` | Runs a node only, for relaying without mining or holding funds |
+| `explorer.py` | Browser-based blockchain explorer |
+| `pagoda.py` | Main application integrating wallet, node, and mining |
+| `run_node.py` | Runs a node for relaying without mining or holding funds |
 
-The economic rules are documented in [`RULES.md`](RULES.md).
+For the complete economic specification, see [RULES.md](RULES.md).
 
 ---
 
-## Tests
+## Running Tests
 
-Each module has its own self-checking test file:
+Pagoda includes self-checking test modules for its components.
+
+Run the tests individually:
 
 ```bash
 python3 test_crypto.py
@@ -113,30 +161,64 @@ python3 test_explorer.py
 python3 test_pagoda.py
 ```
 
-If you change any core file, run the full list again.
+Run the full test suite whenever you modify core functionality.
 
 ---
 
-## ⚠️ Warning and Limitations
+## Contributing
 
-**Pagoda is a research and learning project.**
+Pagoda is an open-source educational project, and contributions are welcome!
 
-- Pagoda coins have **no real value**. They are not money, not currency, and not an investment.
-- Do not buy, sell, or trade anything for Pagoda coins.
-- Do not use it to store anything you would be upset to lose.
-- Not professionally audited.
-- Mining is single-threaded Python. It's meant to be gentle, not fast.
-- Peers have no authentication. Anyone who can reach your port can connect, so only run it on a private network.
-- Built for learning and small trusted groups, not for production use.
+Whether you are a beginner learning blockchain development or an experienced developer interested in improving the implementation, you are welcome to participate.
+
+You can contribute by:
+
+- Reporting bugs and suggesting improvements.
+- Improving documentation.
+- Adding tests.
+- Improving existing modules.
+- Exploring new blockchain features.
+- Submitting pull requests.
+
+Feel free to fork the repository, experiment with the code, and build your own ideas on top of Pagoda.
+
+---
+
+## Security and Limitations
+
+**Pagoda is a research and learning project, not production-ready cryptocurrency software.**
+
+Please understand the following limitations:
+
+- Pagoda coins have no real-world value. They are not money, currency, or an investment.
+- Do not buy, sell, or trade goods or services for Pagoda coins.
+- Do not store valuable assets or funds using Pagoda.
+- The implementation has not undergone a professional security audit.
+- Mining is single-threaded Python and is designed for experimentation, not performance.
+- Peer connections do not have authentication. Only run nodes on trusted private networks.
+- Consensus, networking, cryptography, and wallet security are intended for educational experimentation.
+
+Use Pagoda to learn, experiment, and understand how cryptocurrency systems work.
 
 ---
 
 ## License
 
-This project is licensed under the **MIT License**. See [`LICENSE`](LICENSE) for details.
+Pagoda is released under the **MIT License**.
+
+You are free to use, study, modify, distribute, and build upon the project.
+
+See [LICENSE](LICENSE) for details.
 
 ---
 
 ## Credits
 
-Created by **Dinesh G**, Security Researcher.
+Created by **Dinesh G**.
+Security Researcher.
+
+If you find Pagoda useful for learning or experimentation, consider giving the repository a ⭐.
+
+<p align="center">
+  <strong>Built with Python. Open to everyone.</strong>
+</p>

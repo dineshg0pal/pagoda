@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/images/pagoda-icon.png" width="180" alt="Pagoda logo">
+  <img src="docs/assets/images/pagoda-logo.png" width="180" alt="Pagoda logo">
 </p>
 
 <h1 align="center">Pagoda</h1>
